@@ -1,4 +1,4 @@
-"""병무청 '모집병 군지원 접수현황' API에서 공군 전문기술병, 육군 기술행정병, 해군 병의 최근 회차만 골라 mojip.json을 만든다.
+"""병무청 '모집병 군지원 접수현황' API에서 공군 전문기술병, 육군 기술행정병, 해군 병, 해병대 병의 최근 회차만 골라 mojip.json을 만든다.
 
 사용법: DATA_GO_KR_KEY=... python3 build.py
 """
@@ -44,6 +44,8 @@ def spec_key(item):
         return "air", item.get("gsteukgiNm", "")
     if "해군" in gun and "일반기술" in kind:
         return "navy", item.get("gsteukgiNm", "")
+    if "해병" in gun and "일반기술" in kind:
+        return "marine", item.get("gsteukgiNm", "")
     digits = "".join(c for c in item.get("gsteukgiCd", "") if c.isdigit())
     if "육군" in gun and "기술행정" in kind and len(digits) == 6:
         return "army", f"{digits[:3]}.{digits[3:]}"
@@ -51,7 +53,7 @@ def spec_key(item):
 
 
 def build(items):
-    groups = {"air": {}, "army": {}, "navy": {}}
+    groups = {"air": {}, "army": {}, "navy": {}, "marine": {}}
     for i in items:
         key = spec_key(i)
         start, end = i.get("jeopsuSjdtm", "")[:8], i.get("jeopsuJrdtm", "")[:8]
@@ -79,7 +81,7 @@ def main():
     if len(items) < total:
         sys.exit(f"덜 받아졌다: {len(items)}/{total}")
     data = build(items)
-    print(f"전체 {total}건, 공군 {len(data['air'])}개 직종, 육군 {len(data['army'])}개 특기, 해군 {len(data['navy'])}개 계열")
+    print(f"전체 {total}건, 공군 {len(data['air'])}개 직종, 육군 {len(data['army'])}개 특기, 해군 {len(data['navy'])}개 계열, 해병대 {len(data['marine'])}개 계열")
     if not all(data.values()):
         kinds = sorted({(i.get("gunGbnm"), i.get("mojipGbnm")) for i in items}, key=str)
         sys.exit(f"한 군의 자료가 없어서 저장하지 않았다. 모집 구분: {kinds}")

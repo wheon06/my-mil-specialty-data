@@ -1,4 +1,4 @@
-"""병무청 '모집병 군지원 접수현황' API에서 공군 전문기술병과 육군 기술행정병의 최근 회차만 골라 mojip.json을 만든다.
+"""병무청 '모집병 군지원 접수현황' API에서 공군 전문기술병, 육군 기술행정병, 해군 병의 최근 회차만 골라 mojip.json을 만든다.
 
 사용법: DATA_GO_KR_KEY=... python3 build.py
 """
@@ -42,6 +42,8 @@ def spec_key(item):
     gun, kind = item.get("gunGbnm", ""), item.get("mojipGbnm", "")
     if "공군" in gun and "전문기술" in kind:
         return "air", item.get("gsteukgiNm", "")
+    if "해군" in gun and "일반기술" in kind:
+        return "navy", item.get("gsteukgiNm", "")
     digits = "".join(c for c in item.get("gsteukgiCd", "") if c.isdigit())
     if "육군" in gun and "기술행정" in kind and len(digits) == 6:
         return "army", f"{digits[:3]}.{digits[3:]}"
@@ -49,7 +51,7 @@ def spec_key(item):
 
 
 def build(items):
-    groups = {"air": {}, "army": {}}
+    groups = {"air": {}, "army": {}, "navy": {}}
     for i in items:
         key = spec_key(i)
         start, end = i.get("jeopsuSjdtm", "")[:8], i.get("jeopsuJrdtm", "")[:8]
@@ -58,7 +60,8 @@ def build(items):
             recruit, applied = (int(float(i.get(k) or 0)) for k in ("seonbalPcnt", "jeopsuPcnt"))
         except (KeyError, ValueError):
             continue
-        if not key or not key[1] or len(start) != 8 or len(end) != 8:
+        # 109회차처럼 100이 넘는 번호는 추가모집이라 정기 회차와 순서를 비교할 수 없다
+        if not key or not key[1] or len(start) != 8 or len(end) != 8 or rnd > 100:
             continue
         rounds = groups[key[0]].setdefault(key[1], {})
         old = rounds.get((year, rnd))
@@ -76,8 +79,8 @@ def main():
     if len(items) < total:
         sys.exit(f"덜 받아졌다: {len(items)}/{total}")
     data = build(items)
-    print(f"전체 {total}건, 공군 {len(data['air'])}개 직종, 육군 {len(data['army'])}개 특기")
-    if not data["air"] or not data["army"]:
+    print(f"전체 {total}건, 공군 {len(data['air'])}개 직종, 육군 {len(data['army'])}개 특기, 해군 {len(data['navy'])}개 계열")
+    if not all(data.values()):
         kinds = sorted({(i.get("gunGbnm"), i.get("mojipGbnm")) for i in items}, key=str)
         sys.exit(f"한 군의 자료가 없어서 저장하지 않았다. 모집 구분: {kinds}")
     out = {"updated": datetime.now(KST).strftime("%Y-%m-%d %H:%M"), "source": SOURCE, **data}

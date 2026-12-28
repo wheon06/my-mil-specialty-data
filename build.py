@@ -14,7 +14,7 @@ from datetime import datetime, timedelta, timezone
 URL = "https://apis.data.go.kr/1300000/MJBGJWJeopSuHH4/list"
 SOURCE = "공공데이터포털 병무청_모집병 군지원 접수현황"
 ROWS = 1000
-TRIES = 8
+TRIES = 5
 ROUNDS = 4
 KST = timezone(timedelta(hours=9))
 
@@ -24,7 +24,7 @@ def fetch(key, page):
     problem = ""
     for n in range(TRIES):
         try:
-            with urllib.request.urlopen(f"{URL}?{query}", timeout=40) as r:
+            with urllib.request.urlopen(f"{URL}?{query}", timeout=20) as r:
                 root = ET.fromstring(r.read())
             code = root.findtext(".//resultCode")
             if code == "00":
